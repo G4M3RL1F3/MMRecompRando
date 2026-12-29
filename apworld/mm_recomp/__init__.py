@@ -529,35 +529,63 @@ class MMRWorld(World):
     def pre_fill(self) -> None:
         mw = self.multiworld
 
-        def get_mmr_state(self, collect_pre_fill_items: bool = True, perform_sweep: bool = True, excluded_items=None):
-            """
-            Copied and modified version of `get_all_state` from BaseClasses.py.
+        pre_fill_stage = 0
 
-            :param allow_partial_entrances: Whether the CollectionState should allow for disconnected entrances while
-            sweeping, such as before entrance randomization is complete.
-            :param collect_pre_fill_items: Whether the items in each worlds' `get_pre_fill_items()` should be added to
-            this state.
-            :param perform_sweep: Whether this state should perform a sweep for reachable locations, collecting any
-            placed items it can.
-            :param excluded_items: List of items that should be ignored.
-            """
-            state = CollectionState(self.multiworld)
-
-            for item in mw.itempool:
-                if item in excluded_items:
-                    continue
-                mw.worlds[item.player].collect(state, item)
-            if collect_pre_fill_items:
-                for player in mw.player_ids:
-                    subworld = mw.worlds[player]
-                    for item in subworld.get_pre_fill_items():
-                        subworld.collect(state, item)
-            if perform_sweep:
-                state.sweep_for_advancements()
-
-            return state
+        def get_pre_fill_items(self) -> List["Item"]:
+            if pre_fill_stage == 1:
+                return ["Small Key (Woodfall)", "Small Key (Snowhead)", "Small Key (Snowhead)", "Small Key (Snowhead)",
+                        "Small Key (Great Bay)", "Small Key (Stone Tower)", "Small Key (Stone Tower)",
+                        "Small Key (Stone Tower)", "Small Key (Stone Tower)"]
+            elif pre_fill_stage == 2:
+                staged_items = []
+                if self.options.shuffle_maps_and_compasses.value == 2:
+                    staged_items.append("Dungeon Map (Woodfall)")
+                    staged_items.append("Compass (Woodfall)")
+                    staged_items.append("Dungeon Map (Snowhead)")
+                    staged_items.append("Compass (Snowhead)")
+                    staged_items.append("Dungeon Map (Great Bay)")
+                    staged_items.append("Compass (Great Bay)")
+                    staged_items.append("Dungeon Map (Stone Tower)")
+                    staged_items.append("Compass (Stone Tower)")
+                if self.options.shuffle_boss_keys.value == 2:
+                    staged_items.append("Boss Key (Woodfall)")
+                    staged_items.append("Boss Key (Snowhead)")
+                    staged_items.append("Boss Key (Great Bay)")
+                    staged_items.append("Boss Key (Stone Tower)")
+                if self.options.shuffle_stray_fairies.value == 1:
+                    for i in range(0, 15):
+                        staged_items.append("Stray Fairy (Woodfall)")
+                        staged_items.append("Stray Fairy (Snowhead)")
+                        staged_items.append("Stray Fairy (Great Bay)")
+                        staged_items.append("Stray Fairy (Stone Tower)")
+                return staged_items
+            elif pre_fill_stage == 3:
+                staged_items = []
+                if self.options.shuffle_maps_and_compasses.value == 3:
+                    staged_items.append("Dungeon Map (Woodfall)")
+                    staged_items.append("Compass (Woodfall)")
+                    staged_items.append("Dungeon Map (Snowhead)")
+                    staged_items.append("Compass (Snowhead)")
+                    staged_items.append("Dungeon Map (Great Bay)")
+                    staged_items.append("Compass (Great Bay)")
+                    staged_items.append("Dungeon Map (Stone Tower)")
+                    staged_items.append("Compass (Stone Tower)")
+                if self.options.shuffle_boss_keys.value == 3:
+                    staged_items.append("Boss Key (Woodfall)")
+                    staged_items.append("Boss Key (Snowhead)")
+                    staged_items.append("Boss Key (Great Bay)")
+                    staged_items.append("Boss Key (Stone Tower)")
+                if self.options.shuffle_stray_fairies.value == 2:
+                    for i in range(0, 15):
+                        staged_items.append("Stray Fairy (Woodfall)")
+                        staged_items.append("Stray Fairy (Snowhead)")
+                        staged_items.append("Stray Fairy (Great Bay)")
+                        staged_items.append("Stray Fairy (Stone Tower)")
+                return staged_items
 
         if self.options.shuffle_small_keys.value == 2:
+            pre_fill_stage = 1
+
             pending_wft_small_keys = self.get_small_keys(temple="Woodfall Temple")
             pending_sht_small_keys = self.get_small_keys(temple="Snowhead Temple")
             pending_gbt_small_keys = self.get_small_keys(temple="Great Bay Temple")
@@ -567,27 +595,28 @@ class MMRWorld(World):
             pending_sht_locations = self.get_locations_in_region(region="Snowhead Temple")
             pending_gbt_locations = self.get_locations_in_region(region="Great Bay Temple")
             pending_stt_locations = self.get_locations_in_region(region="Stone Tower Temple")
-            pending_stt_locations.extend(self.get_locations_in_region(region="Stone Tower Temple(Inverted)"))
+            pending_stt_locations.extend(self.get_locations_in_region(region="Stone Tower Temple (Inverted)"))
 
             self.random.shuffle(pending_wft_locations)
             self.random.shuffle(pending_sht_locations)
             self.random.shuffle(pending_gbt_locations)
             self.random.shuffle(pending_stt_locations)
 
-            fill_restrictive(mw.get_mmr_state(self, perform_sweep=False, excluded_items=pending_wft_small_keys),
+            fill_restrictive(mw, mw.get_all_state(self, perform_sweep=False),
                              locations=pending_wft_locations, item_pool=pending_wft_small_keys,
                              single_player_placement=True, lock=True, allow_excluded=True)
-            fill_restrictive(mw.get_mmr_state(self, perform_sweep=False, excluded_items=pending_sht_small_keys),
+            fill_restrictive(mw, mw.get_all_state(self, perform_sweep=False),
                              locations=pending_sht_locations, item_pool=pending_sht_small_keys,
                              single_player_placement=True, lock=True, allow_excluded=True)
-            fill_restrictive(mw.get_mmr_state(self, perform_sweep=False, excluded_items=pending_gbt_small_keys),
+            fill_restrictive(mw, mw.get_all_state(self, perform_sweep=False),
                              locations=pending_gbt_locations, item_pool=pending_gbt_small_keys,
                              single_player_placement=True, lock=True, allow_excluded=True)
-            fill_restrictive(mw.get_mmr_state(self, perform_sweep=False, excluded_items=pending_stt_small_keys),
+            fill_restrictive(mw, mw.get_all_state(self, perform_sweep=False),
                              locations=pending_stt_locations, item_pool=pending_stt_small_keys,
                              single_player_placement=True, lock=True, allow_excluded=True)
 
         elif self.options.shuffle_small_keys.value == 3:
+            pre_fill_stage = 1
             pending_dungeon_small_keys = self.get_small_keys("")
 
             # We need to check if `shuffle_boss_keys` and `shuffle_maps_and_compasses` are set to be in dungeons, and
@@ -608,10 +637,13 @@ class MMRWorld(World):
                 self.random.shuffle(pending_dungeon_small_keys)
 
                 pending_wft_small_keys.append(pending_dungeon_small_keys.pop())
+
                 pending_sht_small_keys.append(pending_dungeon_small_keys.pop())
                 pending_sht_small_keys.append(pending_dungeon_small_keys.pop())
                 pending_sht_small_keys.append(pending_dungeon_small_keys.pop())
+
                 pending_gbt_small_keys.append(pending_dungeon_small_keys.pop())
+
                 pending_stt_small_keys.append(pending_dungeon_small_keys.pop())
                 pending_stt_small_keys.append(pending_dungeon_small_keys.pop())
                 pending_stt_small_keys.append(pending_dungeon_small_keys.pop())
@@ -628,22 +660,16 @@ class MMRWorld(World):
                 self.random.shuffle(pending_gbt_locations)
                 self.random.shuffle(pending_stt_locations)
 
-                wft_small_keys = ["Small Key (Woodfall)"]
-                sht_small_keys = ["Small Key (Snowhead)", "Small Key (Snowhead)", "Small Key (Snowhead)"]
-                gbt_small_keys = ["Small Key (Great Bay)"]
-                stt_small_keys = ["Small Key (Stone Tower)", "Small Key (Stone Tower)",
-                                  "Small Key (Stone Tower)", "Small Key (Stone Tower)"]
-
-                fill_restrictive(mw, get_mmr_state(self, perform_sweep=False, excluded_items=wft_small_keys),
+                fill_restrictive(mw, mw.get_all_state(self, perform_sweep=False),
                                  locations=pending_wft_locations, item_pool=pending_wft_small_keys,
                                  single_player_placement=True, lock=True, allow_excluded=True)
-                fill_restrictive(mw, get_mmr_state(self, perform_sweep=False, excluded_items=sht_small_keys),
+                fill_restrictive(mw, mw.get_all_state(self, perform_sweep=False),
                                  locations=pending_sht_locations, item_pool=pending_sht_small_keys,
                                  single_player_placement=True, lock=True, allow_excluded=True)
-                fill_restrictive(mw, get_mmr_state(self, perform_sweep=False, excluded_items=gbt_small_keys),
+                fill_restrictive(mw, mw.get_all_state(self, perform_sweep=False),
                                  locations=pending_gbt_locations, item_pool=pending_gbt_small_keys,
                                  single_player_placement=True, lock=True, allow_excluded=True)
-                fill_restrictive(mw, get_mmr_state(self, perform_sweep=False, excluded_items=stt_small_keys),
+                fill_restrictive(mw, mw.get_all_state(self, perform_sweep=False),
                                  locations=pending_stt_locations, item_pool=pending_stt_small_keys,
                                  single_player_placement=True, lock=True, allow_excluded=True)
             else:
@@ -655,12 +681,14 @@ class MMRWorld(World):
 
                 self.random.shuffle(pending_dungeon_locations)
 
-                fill_restrictive(mw, get_mmr_state(self, perform_sweep=False, excluded_items=pending_dungeon_small_keys),
+                fill_restrictive(mw, mw.get_all_state(self, perform_sweep=False),
                                  locations=pending_dungeon_locations, item_pool=pending_dungeon_small_keys,
                                  single_player_placement=True, lock=True, allow_excluded=True)
 
         if (self.options.shuffle_maps_and_compasses.value == 2 or self.options.shuffle_boss_keys.value == 2 or
             self.options.shuffle_stray_fairies.value == 1):
+            pre_fill_stage = 2
+
             pending_wft_items = self.get_dungeon_items(setting="own", temple="Woodfall Temple")
             pending_sht_items = self.get_dungeon_items(setting="own", temple="Snowhead Temple")
             pending_gbt_items = self.get_dungeon_items(setting="own", temple="Great Bay Temple")
@@ -692,7 +720,9 @@ class MMRWorld(World):
 
         if (self.options.shuffle_maps_and_compasses.value == 3 or self.options.shuffle_boss_keys.value == 3 or
             self.options.shuffle_stray_fairies.value == 2):
-            pending_dungeon_items = self.get_dungeon_items(setting="any")
+            pre_fill_stage = 3
+
+            pending_dungeon_items = self.get_dungeon_items(setting="any", temple="")
 
             unfilled_dungeon_locations = self.get_locations_in_region(region="Woodfall Temple")
             unfilled_dungeon_locations.extend(self.get_locations_in_region(region="Snowhead Temple"))
@@ -780,7 +810,8 @@ class MMRWorld(World):
                 elif ((self.options.shuffle_boss_keys.value == 3) and (item_data.category == "Boss Key")):
                     items_list.append(self.create_item(item_name))
                 elif ((self.options.shuffle_stray_fairies.value == 2) and (item_data.category == "Stray Fairy")):
-                    items_list.append(self.create_item(item_name))
+                    for count in range(item_data.num_exist):
+                        items_list.append(self.create_item(item_name))
         return items_list
 
     def fill_slot_data(self):

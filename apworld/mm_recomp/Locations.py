@@ -532,12 +532,12 @@ location_data_table: Dict[str, MMRLocationData] = {
     ),
     "Road to Swamp Grotto Chest": MMRLocationData(
         region="Road to Southern Swamp",
-        address=0x000024,
+        address=0x06071E,
         can_create=lambda options: options.shuffle_minigames.value != 0
     ),
     "Swamp Shooting Gallery 2120 Points": MMRLocationData(
         region="Road to Southern Swamp",
-        address=0x08011D,
+        address=0x000024,
         can_create=lambda options: options.shuffle_minigames.value == 2
     ),
     "Swamp Shooting Gallery 2180 Points": MMRLocationData(

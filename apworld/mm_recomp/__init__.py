@@ -2,7 +2,8 @@ from typing import List
 from typing import Dict
 from typing import TextIO, ClassVar
 
-from BaseClasses import Region, Tutorial, ItemClassification
+from BaseClasses import Region, Tutorial, ItemClassification, CollectionState
+from Fill import fill_restrictive
 from worlds.AutoWorld import WebWorld, World
 from .Items import MMRItem, item_data_table, item_table, code_to_item_table
 from .Locations import MMRLocation, location_data_table, location_table, code_to_location_table, locked_locations
@@ -11,6 +12,8 @@ from .Regions import region_data_table, get_exit
 from .Rules import *
 from .NormalRules import *
 from .Constants import default_shop_prices
+
+import logging
 
 class MMRWebWorld(WebWorld):
     # ~ theme = "partyTime"
@@ -112,6 +115,7 @@ class MMRWorld(World):
 
     def create_items(self) -> None:
         mw = self.multiworld
+        filler_amount = 0
 
         item_pool: List[MMRItem] = []
         item_pool_count: Dict[str, int] = {}
@@ -135,7 +139,7 @@ class MMRWorld(World):
 
         if self.options.start_with_soaring.value:
             mw.push_precollected(self.create_item("Song of Soaring"))
-            self.create_and_add_filler_items()
+            filler_amount += 1
 
         if self.options.shuffle_spiderhouse_reward.value != 1:
             mw.itempool.append(self.create_item("Progressive Wallet"))
@@ -147,7 +151,7 @@ class MMRWorld(World):
             mw.push_precollected(self.create_item("Romani Ranch Map"))
             mw.push_precollected(self.create_item("Great Bay Map"))
             mw.push_precollected(self.create_item("Stone Tower Map"))
-            self.create_and_add_filler_items(6)
+            filler_amount += 6
 
         if self.options.shuffle_maps_and_compasses.value == 0:
             mw.push_precollected(self.create_item("Dungeon Map (Woodfall)"))
@@ -183,65 +187,65 @@ class MMRWorld(World):
             mw.itempool.append(self.create_item("Gold Rupee"))
 
         if self.options.scrubsanity.value != 0:
-            self.create_and_add_filler_items(4)
+            filler_amount += 4
 
         if self.options.shopsanity.value != 0:
-            self.create_and_add_filler_items(27)
+            filler_amount += 27
 
         if self.options.shopsanity.value == 2:
-            self.create_and_add_filler_items(11)
+            filler_amount += 11
 
         if self.options.cowsanity.value != 0:
-            self.create_and_add_filler_items(8)
+            filler_amount += 8
 
         if self.options.intro_checks.value:
-            self.create_and_add_filler_items(1)
+            filler_amount += 1
 
         if self.options.shuffle_great_fairy_rewards.value != 0:
-            self.create_and_add_filler_items(6)
+            filler_amount += 6
 
         if self.options.shuffle_spiderhouse_reward.value != 0:
-            self.create_and_add_filler_items(2)
+            filler_amount += 2
 
         if self.options.shuffle_minigames.value == 1:
-            self.create_and_add_filler_items(5)
+            filler_amount += 5
         elif self.options.shuffle_minigames.value == 2:
-            self.create_and_add_filler_items(9)
+            filler_amount += 9
 
         if self.options.shuffle_treasure_chest_game.value == 1:
-            self.create_and_add_filler_items(1)
+            filler_amount += 1
         elif self.options.shuffle_treasure_chest_game.value == 2:
-            self.create_and_add_filler_items(4)
+            filler_amount += 4
 
         if self.options.shuffle_zora_pot_game.value == 0:
-            self.create_and_add_filler_items(1)
+            filler_amount += 1
 
         if self.options.shuffle_beaver_races.value:
-            self.create_and_add_filler_items(1)
+            filler_amount += 1
             if self.options.shuffle_beaver_races.value == 2:
-                self.create_and_add_filler_items(1)
+                filler_amount += 1
 
         if self.options.shuffle_lottery.value:
-            self.create_and_add_filler_items(1)
+            filler_amount += 1
 
         if self.options.shuffle_picture_rewards.value:
-            self.create_and_add_filler_items(1)
+            filler_amount += 1
             if self.options.shuffle_picture_rewards.value == 2:
-                self.create_and_add_filler_items(4)
+                filler_amount += 4
 
         if self.options.infinite_magic_behavior. value == 2:
             mw.itempool.append(self.create_item("Progressive Magic"))
         else:
-            self.create_and_add_filler_items(1)
+            filler_amount += 1
 
         if self.options.shuffle_maps_and_compasses.value == 0:
-            self.create_and_add_filler_items(8)
+            filler_amount += 8
 
         if self.options.shuffle_small_keys.value == 0:
-            self.create_and_add_filler_items(9)
+            filler_amount += 9
 
         if self.options.shuffle_boss_keys == 0:
-            self.create_and_add_filler_items(4)
+            filler_amount += 4
 
         shp = self.options.starting_hearts.value
         if self.options.starting_hearts_are_containers_or_pieces.value == 0:
@@ -252,6 +256,32 @@ class MMRWorld(World):
         else:
             for i in range(0, 12 - shp):
                 mw.itempool.append(self.create_item("Heart Piece"))
+
+        # Filler = open locations minus items already submitted to the pool. Should hopefully stop the extra junk items
+        # in the pool. I have not been able to fully test so leaving the hand count in for now to help debug if there
+        # is a hiccup.
+        open_locations = len(mw.get_unfilled_locations(self.player))
+        submitted = sum(1 for item in mw.itempool if item.player == self.player)
+        needed = open_locations - submitted
+
+        # Need to remove junk locations if the following options are set to "own_dungeon" or "any_dungeon" because the
+        # corresponding dungeon items are placed in `pre_fill()`, at which point is too late to create or delete items.
+        if self.options.shuffle_small_keys in [2, 3]:
+            needed -= 9
+        if self.options.shuffle_stray_fairies in [1, 2]:
+            needed -= 60
+        if self.options.shuffle_boss_keys in [2, 3]:
+            needed -= 4
+        if self.options.shuffle_maps_and_compasses in [2, 3]:
+            needed -= 8
+
+        if needed != filler_amount:
+            logging.debug(f"MM Recomp ({mw.player_name[self.player]}): hand-tallied filler {filler_amount}, actual {needed}")
+        if needed < 0:
+            raise Exception(f"MM Recomp ({mw.player_name[self.player]}): {-needed} more items than locations "
+                            f"({submitted} items, {open_locations} locations). Check item num_exist/can_create vs location options.")
+
+        self.create_and_add_filler_items(needed)
 
     def create_regions(self) -> None:
         player = self.player
@@ -417,136 +447,6 @@ class MMRWorld(World):
             self.place("Stone Tower Temple Inverted Eastern Air Gust Room Fire Chest", "Stray Fairy (Stone Tower)")
             self.place("Stone Tower Temple Entrance Room Lower Chest", "Stray Fairy (Stone Tower)")
             self.place("Stone Tower Temple After Garo Upside Down Chest", "Stray Fairy (Stone Tower)")
-
-        if (self.options.shuffle_maps_and_compasses.value == 2 or self.options.shuffle_small_keys.value == 2 or
-        self.options.shuffle_boss_keys.value == 2 or self.options.shuffle_stray_fairies.value == 1):
-            unfilled_wft_locations = []
-            unfilled_sht_locations = []
-            unfilled_gbt_locations = []
-            unfilled_stt_locations = []
-            for unfilled_location_name in self.multiworld.get_unfilled_locations(self.player):
-                for location_name, location_data in location_data_table.items():
-                    if location_data.region == "Woodfall Temple":
-                        if self.multiworld.players > 1:
-                            updated_unfilled_location_name = str(unfilled_location_name).replace(
-                                                                 (f" ({self.player_name})"), "")
-                            if updated_unfilled_location_name == location_name:
-                                unfilled_wft_locations.append(updated_unfilled_location_name)
-                        else:
-                            if str(unfilled_location_name) == location_name:
-                                unfilled_wft_locations.append(str(unfilled_location_name))
-                    elif location_data.region == "Snowhead Temple":
-                        if self.multiworld.players > 1:
-                            updated_unfilled_location_name = str(unfilled_location_name).replace(
-                                                                 (f" ({self.player_name})"), "")
-                            if updated_unfilled_location_name == location_name:
-                                unfilled_sht_locations.append(updated_unfilled_location_name)
-                        else:
-                            if str(unfilled_location_name) == location_name:
-                                unfilled_sht_locations.append(str(unfilled_location_name))
-                    elif location_data.region == "Great Bay Temple":
-                        if self.multiworld.players > 1:
-                            updated_unfilled_location_name = str(unfilled_location_name).replace(
-                                                                 (f" ({self.player_name})"), "")
-                            if updated_unfilled_location_name == location_name:
-                                unfilled_gbt_locations.append(updated_unfilled_location_name)
-                        else:
-                            if str(unfilled_location_name) == location_name:
-                                unfilled_gbt_locations.append(str(unfilled_location_name))
-                    elif location_data.region in ["Stone Tower Temple", "Stone Tower Temple (Inverted)"]:
-                        if self.multiworld.players > 1:
-                            updated_unfilled_location_name = str(unfilled_location_name).replace(
-                                                                 (f" ({self.player_name})"), "")
-                            if updated_unfilled_location_name == location_name:
-                                unfilled_stt_locations.append(updated_unfilled_location_name)
-                        else:
-                            if str(unfilled_location_name) == location_name:
-                                unfilled_stt_locations.append(str(unfilled_location_name))
-            self.random.shuffle(unfilled_wft_locations)
-            self.random.shuffle(unfilled_sht_locations)
-            self.random.shuffle(unfilled_gbt_locations)
-            self.random.shuffle(unfilled_stt_locations)
-            if self.options.shuffle_maps_and_compasses.value == 2:
-                self.place(unfilled_wft_locations.pop(0), "Dungeon Map (Woodfall)")
-                self.place(unfilled_wft_locations.pop(0), "Compass (Woodfall)")
-                self.place(unfilled_sht_locations.pop(0), "Dungeon Map (Snowhead)")
-                self.place(unfilled_sht_locations.pop(0), "Compass (Snowhead)")
-                self.place(unfilled_gbt_locations.pop(0), "Dungeon Map (Great Bay)")
-                self.place(unfilled_gbt_locations.pop(0), "Compass (Great Bay)")
-                self.place(unfilled_stt_locations.pop(0), "Dungeon Map (Stone Tower)")
-                self.place(unfilled_stt_locations.pop(0), "Compass (Stone Tower)")
-            if self.options.shuffle_small_keys.value == 2:
-                self.place(unfilled_wft_locations.pop(0), "Small Key (Woodfall)")
-                self.place(unfilled_sht_locations.pop(0), "Small Key (Snowhead)")
-                self.place(unfilled_sht_locations.pop(0), "Small Key (Snowhead)")
-                self.place(unfilled_sht_locations.pop(0), "Small Key (Snowhead)")
-                self.place(unfilled_gbt_locations.pop(0), "Small Key (Great Bay)")
-                self.place(unfilled_stt_locations.pop(0), "Small Key (Stone Tower)")
-                self.place(unfilled_stt_locations.pop(0), "Small Key (Stone Tower)")
-                self.place(unfilled_stt_locations.pop(0), "Small Key (Stone Tower)")
-                self.place(unfilled_stt_locations.pop(0), "Small Key (Stone Tower)")
-            if self.options.shuffle_boss_keys.value == 2:
-                self.place(unfilled_wft_locations.pop(0), "Boss Key (Woodfall)")
-                self.place(unfilled_sht_locations.pop(0), "Boss Key (Snowhead)")
-                self.place(unfilled_gbt_locations.pop(0), "Boss Key (Great Bay)")
-                self.place(unfilled_stt_locations.pop(0), "Boss Key (Stone Tower)")
-            if self.options.shuffle_stray_fairies.value == 1:
-                count = 0
-                while count < 15:
-                    count = count + 1
-                    self.place(unfilled_wft_locations.pop(0), "Stray Fairy (Woodfall)")
-                    self.place(unfilled_sht_locations.pop(0), "Stray Fairy (Snowhead)")
-                    self.place(unfilled_gbt_locations.pop(0), "Stray Fairy (Great Bay)")
-                    self.place(unfilled_stt_locations.pop(0), "Stray Fairy (Stone Tower)")
-
-        if (self.options.shuffle_maps_and_compasses.value == 3 or self.options.shuffle_small_keys.value == 3 or
-        self.options.shuffle_boss_keys.value == 3 or self.options.shuffle_stray_fairies.value == 2):
-            unfilled_dungeon_locations = []
-            for unfilled_location_name in self.multiworld.get_unfilled_locations(self.player):
-                for location_name, location_data in location_data_table.items():
-                    if location_data.region in [
-                        "Woodfall Temple", "Snowhead Temple", "Great Bay Temple",
-                        "Stone Tower Temple", "Stone Tower Temple (Inverted)"
-                    ]:
-                        if self.multiworld.players > 1:
-                            updated_unfilled_location_name = str(unfilled_location_name).replace(
-                                                             (f" ({self.player_name})"), "")
-                            if updated_unfilled_location_name == location_name:
-                                unfilled_dungeon_locations.append(updated_unfilled_location_name)
-                        else:
-                            if str(unfilled_location_name) == location_name:
-                                unfilled_dungeon_locations.append(str(unfilled_location_name))
-            self.random.shuffle(unfilled_dungeon_locations)
-            if self.options.shuffle_maps_and_compasses.value == 3:
-                for item_to_place in [
-                    "Dungeon Map (Woodfall)",    "Compass (Woodfall)",
-                    "Dungeon Map (Snowhead)",    "Compass (Snowhead)",
-                    "Dungeon Map (Great Bay)",   "Compass (Great Bay)",
-                    "Dungeon Map (Stone Tower)", "Compass (Stone Tower)"
-                ]:
-                    self.place(unfilled_dungeon_locations.pop(0), item_to_place)
-            if self.options.shuffle_small_keys.value == 3:
-                for item_to_place in [
-                    "Small Key (Woodfall)",
-                    "Small Key (Snowhead)", "Small Key (Snowhead)", "Small Key (Snowhead)",
-                    "Small Key (Great Bay)",
-                    "Small Key (Stone Tower)", "Small Key (Stone Tower)",
-                    "Small Key (Stone Tower)", "Small Key (Stone Tower)"
-                ]:
-                    self.place(unfilled_dungeon_locations.pop(0), item_to_place)
-            if self.options.shuffle_boss_keys.value == 3:
-                self.place(unfilled_dungeon_locations.pop(0), "Boss Key (Woodfall)")
-                self.place(unfilled_dungeon_locations.pop(0), "Boss Key (Snowhead)")
-                self.place(unfilled_dungeon_locations.pop(0), "Boss Key (Great Bay)")
-                self.place(unfilled_dungeon_locations.pop(0), "Boss Key (Stone Tower)")
-            if self.options.shuffle_stray_fairies.value == 2:
-                count = 0
-                while count < 15:
-                    count = count + 1
-                    self.place(unfilled_dungeon_locations.pop(0), "Stray Fairy (Woodfall)")
-                    self.place(unfilled_dungeon_locations.pop(0), "Stray Fairy (Snowhead)")
-                    self.place(unfilled_dungeon_locations.pop(0), "Stray Fairy (Great Bay)")
-                    self.place(unfilled_dungeon_locations.pop(0), "Stray Fairy (Stone Tower)")
             
         sword_location = mw.get_location("Link's Inventory (Kokiri Sword)", player)
         if self.options.swordless.value:
@@ -585,14 +485,14 @@ class MMRWorld(World):
         # ~ mw.get_location("Top of Clock Tower (Song of Time)", player).place_locked_item(self.create_item(self.get_filler_item_name()))
 
     def create_and_add_filler_items(self, count: int = 1):
-        for i in range(count):
-            self.multiworld.itempool.append(self.create_item(self.get_filler_item_name()))
-
-    def get_filler_item_name(self) -> str:
         filler_items = ["Blue Rupee", "Red Rupee", "Purple Rupee", "Silver Rupee", "Gold Rupee"]
-        return self.random.choice(filler_items)
-        # filler_weights = (50, 25, 10, 5, 1)
-        # return self.random.choices(filler_items, weights=filler_weights)[0]
+        filler_weights = (50, 25, 10, 5, 1)
+        for i in range(count):
+            random_choice = self.random.choices(filler_items, weights=filler_weights, k=1)
+            self.multiworld.itempool.append(self.create_item(random_choice[0]))
+
+    #def get_filler_item_name(self) -> str:
+        # return self.random.choice(filler_items)
 
     def set_rules(self) -> None:
         player = self.player
@@ -626,11 +526,262 @@ class MMRWorld(World):
             if name in location_rules and location_data_table[name].can_create(self.options):
                 location.access_rule = location_rules[name]
 
+    def pre_fill(self) -> None:
+        mw = self.multiworld
+
+        def get_mmr_state(self, collect_pre_fill_items: bool = True, perform_sweep: bool = True, excluded_items=None):
+            """
+            Copied and modified version of `get_all_state` from BaseClasses.py.
+
+            :param allow_partial_entrances: Whether the CollectionState should allow for disconnected entrances while
+            sweeping, such as before entrance randomization is complete.
+            :param collect_pre_fill_items: Whether the items in each worlds' `get_pre_fill_items()` should be added to
+            this state.
+            :param perform_sweep: Whether this state should perform a sweep for reachable locations, collecting any
+            placed items it can.
+            :param excluded_items: List of items that should be ignored.
+            """
+            state = CollectionState(self.multiworld)
+
+            for item in mw.itempool:
+                if item in excluded_items:
+                    continue
+                mw.worlds[item.player].collect(state, item)
+            if collect_pre_fill_items:
+                for player in mw.player_ids:
+                    subworld = mw.worlds[player]
+                    for item in subworld.get_pre_fill_items():
+                        subworld.collect(state, item)
+            if perform_sweep:
+                state.sweep_for_advancements()
+
+            return state
+
+        if self.options.shuffle_small_keys.value == 2:
+            pending_wft_small_keys = self.get_small_keys(temple="Woodfall Temple")
+            pending_sht_small_keys = self.get_small_keys(temple="Snowhead Temple")
+            pending_gbt_small_keys = self.get_small_keys(temple="Great Bay Temple")
+            pending_stt_small_keys = self.get_small_keys(temple="Stone Tower Temple")
+
+            pending_wft_locations = self.get_locations_in_region(region="Woodfall Temple")
+            pending_sht_locations = self.get_locations_in_region(region="Snowhead Temple")
+            pending_gbt_locations = self.get_locations_in_region(region="Great Bay Temple")
+            pending_stt_locations = self.get_locations_in_region(region="Stone Tower Temple")
+            pending_stt_locations.extend(self.get_locations_in_region(region="Stone Tower Temple(Inverted)"))
+
+            self.random.shuffle(pending_wft_locations)
+            self.random.shuffle(pending_sht_locations)
+            self.random.shuffle(pending_gbt_locations)
+            self.random.shuffle(pending_stt_locations)
+
+            fill_restrictive(mw.get_mmr_state(self, perform_sweep=False, excluded_items=pending_wft_small_keys),
+                             locations=pending_wft_locations, item_pool=pending_wft_small_keys,
+                             single_player_placement=True, lock=True, allow_excluded=True)
+            fill_restrictive(mw.get_mmr_state(self, perform_sweep=False, excluded_items=pending_sht_small_keys),
+                             locations=pending_sht_locations, item_pool=pending_sht_small_keys,
+                             single_player_placement=True, lock=True, allow_excluded=True)
+            fill_restrictive(mw.get_mmr_state(self, perform_sweep=False, excluded_items=pending_gbt_small_keys),
+                             locations=pending_gbt_locations, item_pool=pending_gbt_small_keys,
+                             single_player_placement=True, lock=True, allow_excluded=True)
+            fill_restrictive(mw.get_mmr_state(self, perform_sweep=False, excluded_items=pending_stt_small_keys),
+                             locations=pending_stt_locations, item_pool=pending_stt_small_keys,
+                             single_player_placement=True, lock=True, allow_excluded=True)
+
+        elif self.options.shuffle_small_keys.value == 3:
+            pending_dungeon_small_keys = self.get_small_keys("")
+
+            # We need to check if `shuffle_boss_keys` and `shuffle_maps_and_compasses` are set to be in dungeons, and
+            # if `shuffle_stray_fairies` is set to `vanilla` or `own_dungeon`. It's because if `shuffle_small_keys` is
+            # set to `any_dungeon` and many/all keys are shuffled in the same dungeon, there may not have enough
+            # locations left to place stray fairies/boss keys/dungeon maps/compasses, causing a generation failure. To
+            # prevent this, we will place randomly chosen keys in dungeons for the same amount there are in vanilla
+            # (eg.: 1 random key in Woodfall Temple, 3 random keys in Snowhead Temple, etc.). That way, it will ensure
+            # that there will have enough locations for all dungeon items.
+            if ((self.options.shuffle_maps_and_compasses.value in [0, 2, 3] and
+                 self.options.shuffle_boss_keys in [0, 2, 3, 4, 5]) or
+                 (self.options.shuffle_stray_fairies in [0, 1])):
+                pending_wft_small_keys = []
+                pending_sht_small_keys = []
+                pending_gbt_small_keys = []
+                pending_stt_small_keys = []
+
+                self.random.shuffle(pending_dungeon_small_keys)
+
+                pending_wft_small_keys.append(pending_dungeon_small_keys.pop())
+                pending_sht_small_keys.append(pending_dungeon_small_keys.pop())
+                pending_sht_small_keys.append(pending_dungeon_small_keys.pop())
+                pending_sht_small_keys.append(pending_dungeon_small_keys.pop())
+                pending_gbt_small_keys.append(pending_dungeon_small_keys.pop())
+                pending_stt_small_keys.append(pending_dungeon_small_keys.pop())
+                pending_stt_small_keys.append(pending_dungeon_small_keys.pop())
+                pending_stt_small_keys.append(pending_dungeon_small_keys.pop())
+                pending_stt_small_keys.append(pending_dungeon_small_keys.pop())
+
+                pending_wft_locations = self.get_locations_in_region(region="Woodfall Temple")
+                pending_sht_locations = self.get_locations_in_region(region="Snowhead Temple")
+                pending_gbt_locations = self.get_locations_in_region(region="Great Bay Temple")
+                pending_stt_locations = self.get_locations_in_region(region="Stone Tower Temple")
+                pending_stt_locations.extend(self.get_locations_in_region(region="Stone Tower Temple (Inverted)"))
+
+                self.random.shuffle(pending_wft_locations)
+                self.random.shuffle(pending_sht_locations)
+                self.random.shuffle(pending_gbt_locations)
+                self.random.shuffle(pending_stt_locations)
+
+                wft_small_keys = ["Small Key (Woodfall)"]
+                sht_small_keys = ["Small Key (Snowhead)", "Small Key (Snowhead)", "Small Key (Snowhead)"]
+                gbt_small_keys = ["Small Key (Great Bay)"]
+                stt_small_keys = ["Small Key (Stone Tower)", "Small Key (Stone Tower)",
+                                  "Small Key (Stone Tower)", "Small Key (Stone Tower)"]
+
+                fill_restrictive(mw, get_mmr_state(self, perform_sweep=False, excluded_items=wft_small_keys),
+                                 locations=pending_wft_locations, item_pool=pending_wft_small_keys,
+                                 single_player_placement=True, lock=True, allow_excluded=True)
+                fill_restrictive(mw, get_mmr_state(self, perform_sweep=False, excluded_items=sht_small_keys),
+                                 locations=pending_sht_locations, item_pool=pending_sht_small_keys,
+                                 single_player_placement=True, lock=True, allow_excluded=True)
+                fill_restrictive(mw, get_mmr_state(self, perform_sweep=False, excluded_items=gbt_small_keys),
+                                 locations=pending_gbt_locations, item_pool=pending_gbt_small_keys,
+                                 single_player_placement=True, lock=True, allow_excluded=True)
+                fill_restrictive(mw, get_mmr_state(self, perform_sweep=False, excluded_items=stt_small_keys),
+                                 locations=pending_stt_locations, item_pool=pending_stt_small_keys,
+                                 single_player_placement=True, lock=True, allow_excluded=True)
+            else:
+                pending_dungeon_locations = self.get_locations_in_region(region="Woodfall Temple")
+                pending_dungeon_locations.extend(self.get_locations_in_region(region="Snowhead Temple"))
+                pending_dungeon_locations.extend(self.get_locations_in_region(region="Great Bay Temple"))
+                pending_dungeon_locations.extend(self.get_locations_in_region(region="Stone Tower Temple"))
+                pending_dungeon_locations.extend(self.get_locations_in_region(region="Stone Tower Temple (Inverted)"))
+
+                self.random.shuffle(pending_dungeon_locations)
+
+                fill_restrictive(mw, get_mmr_state(self, perform_sweep=False, excluded_items=pending_dungeon_small_keys),
+                                 locations=pending_dungeon_locations, item_pool=pending_dungeon_small_keys,
+                                 single_player_placement=True, lock=True, allow_excluded=True)
+
+        if (self.options.shuffle_maps_and_compasses.value == 2 or self.options.shuffle_boss_keys.value == 2 or
+            self.options.shuffle_stray_fairies.value == 1):
+            pending_wft_items = self.get_dungeon_items(setting="own", temple="Woodfall Temple")
+            pending_sht_items = self.get_dungeon_items(setting="own", temple="Snowhead Temple")
+            pending_gbt_items = self.get_dungeon_items(setting="own", temple="Great Bay Temple")
+            pending_stt_items = self.get_dungeon_items(setting="own", temple="Stone Tower Temple")
+
+            unfilled_wft_locations = self.get_locations_in_region(region="Woodfall Temple")
+            unfilled_sht_locations = self.get_locations_in_region(region="Snowhead Temple")
+            unfilled_gbt_locations = self.get_locations_in_region(region="Great Bay Temple")
+            unfilled_stt_locations = self.get_locations_in_region(region="Stone Tower Temple")
+            unfilled_stt_locations.extend(self.get_locations_in_region(region="Stone Tower Temple (Inverted)"))
+
+            self.random.shuffle(unfilled_wft_locations)
+            self.random.shuffle(unfilled_sht_locations)
+            self.random.shuffle(unfilled_gbt_locations)
+            self.random.shuffle(unfilled_stt_locations)
+
+            fill_restrictive(mw, mw.get_all_state(self, perform_sweep=False),
+                             locations=unfilled_wft_locations, item_pool=pending_wft_items,
+                             single_player_placement=True, lock=True, allow_excluded=True)
+            fill_restrictive(mw, mw.get_all_state(self, perform_sweep=False),
+                             locations=unfilled_sht_locations, item_pool=pending_sht_items,
+                             single_player_placement=True, lock=True, allow_excluded=True)
+            fill_restrictive(mw, mw.get_all_state(self, perform_sweep=False),
+                             locations=unfilled_gbt_locations, item_pool=pending_gbt_items,
+                             single_player_placement=True, lock=True, allow_excluded=True)
+            fill_restrictive(mw, mw.get_all_state(self, perform_sweep=False),
+                             locations=unfilled_stt_locations, item_pool=pending_stt_items,
+                             single_player_placement=True, lock=True, allow_excluded=True)
+
+        if (self.options.shuffle_maps_and_compasses.value == 3 or self.options.shuffle_boss_keys.value == 3 or
+            self.options.shuffle_stray_fairies.value == 2):
+            pending_dungeon_items = self.get_dungeon_items(setting="any")
+
+            unfilled_dungeon_locations = self.get_locations_in_region(region="Woodfall Temple")
+            unfilled_dungeon_locations.extend(self.get_locations_in_region(region="Snowhead Temple"))
+            unfilled_dungeon_locations.extend(self.get_locations_in_region(region="Great Bay Temple"))
+            unfilled_dungeon_locations.extend(self.get_locations_in_region(region="Stone Tower Temple"))
+            unfilled_dungeon_locations.extend(self.get_locations_in_region(region="Stone Tower Temple (Inverted)"))
+
+            self.random.shuffle(unfilled_dungeon_locations)
+
+            fill_restrictive(mw, mw.get_all_state(self, perform_sweep=False),
+                             locations=unfilled_dungeon_locations, item_pool=pending_dungeon_items,
+                             single_player_placement=True, lock=True, allow_excluded=True)
+
+
     def write_spoiler_header(self, spoiler_handle: TextIO) -> None:
         if self.options.shopsanity.value:
             spoiler_handle.write("\nShop Prices:\n")
             for location, shop_id in shop_location_to_id.items():
                 spoiler_handle.write(f"\n{location}: {self.shop_prices[shop_id]} Rupees")
+
+    def get_locations_in_region(self, region: str):
+        """
+        Makes a list of locations from a given region.
+
+        :param region: The region that will be compared when searching for locations' region data.
+        """
+        player = self.player
+        mw = self.multiworld
+
+        locations_list = []
+        for unfilled_location_name in mw.get_unfilled_locations(player):
+            for location_name, location_data in location_data_table.items():
+                if location_data.region == region and str(unfilled_location_name) == location_name:
+                    locations_list.append(unfilled_location_name)
+        return locations_list
+
+    def get_small_keys(self, temple: str):
+        """
+        Makes a list of small keys to be shuffled, determined by the player's chosen setting for ShuffleSmallKeys.
+
+        :param temple: Specifies which dungeon to look for (only applicable if `setting == 'own'`).
+        """
+        shuffle_small_keys = self.options.shuffle_small_keys.value
+        small_keys_list = []
+        if shuffle_small_keys == 2: # own_dungeon
+            for item_name, item_data in item_data_table.items():
+                if item_data.category == "Small Key" and item_data.dungeon == temple:
+                    for count in range(item_data.num_exist):
+                        small_keys_list.append(self.create_item(item_name))
+        elif shuffle_small_keys == 3: # any_dungeon
+            for item_name, item_data in item_data_table.items():
+                if item_data.category == "Small Key":
+                    for count in range(item_data.num_exist):
+                        small_keys_list.append(self.create_item(item_name))
+        return small_keys_list
+
+    def get_dungeon_items(self, setting: str, temple: str):
+        """
+        Makes a list of dungeon items to be shuffled, determined by the player's chosen options.
+
+        :param setting: The dungeon shuffle setting to check for ('own' for own_dungeon, 'any' for any_dungeon).
+        :param temple: Specifies which dungeon to look for (only applicable if `setting == 'own'`).
+        """
+        items_list = []
+        if setting == "own":
+            for item_name, item_data in item_data_table.items():
+                if ((self.options.shuffle_maps_and_compasses.value == 2)
+                    and ((item_data.category == "Dungeon Map") or (item_data.category == "Compass")) and
+                item_data.dungeon == temple):
+                    for count in range(item_data.num_exist):
+                        items_list.append(self.create_item(item_name))
+                elif ((self.options.shuffle_boss_keys.value == 2) and (item_data.category == "Boss Key") and
+                item_data.dungeon == temple):
+                    for count in range(item_data.num_exist):
+                        items_list.append(self.create_item(item_name))
+                elif ((self.options.shuffle_stray_fairies.value == 1) and (item_data.category == "Stray Fairy") and
+                item_data.dungeon == temple):
+                    for count in range(item_data.num_exist):
+                        items_list.append(self.create_item(item_name))
+        elif setting == "any":
+            for item_name, item_data in item_data_table.items():
+                if ((self.options.shuffle_maps_and_compasses.value == 3)
+                    and ((item_data.category == "Dungeon Map") or (item_data.category == "Compass"))):
+                    items_list.append(self.create_item(item_name))
+                elif ((self.options.shuffle_boss_keys.value == 3) and (item_data.category == "Boss Key")):
+                    items_list.append(self.create_item(item_name))
+                elif ((self.options.shuffle_stray_fairies.value == 2) and (item_data.category == "Stray Fairy")):
+                    items_list.append(self.create_item(item_name))
+        return items_list
 
     def fill_slot_data(self):
         shp = self.options.starting_hearts.value

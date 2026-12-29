@@ -66,7 +66,13 @@ class StartingHeartsAreContainersOrPieces(Choice):
 
 
 class ShuffleRegionalMaps(Choice):
-    """Choose whether to shuffle every regional map from Tingle."""
+    """
+    Choose whether to shuffle every regional map from Tingle.
+    
+    Vanilla: Tingle sells the maps.
+    Starting: Start with all regional maps.
+    Anywhere: The regional maps can be found anywhere in the multiworld.
+    """
     display_name = "Shuffle Regional Maps"
     option_vanilla = 0
     option_starting = 1

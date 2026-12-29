@@ -9,6 +9,7 @@ class MMRItem(Item):
 
 class MMRItemData(NamedTuple):
     category: str = "Item"
+    dungeon: str = "Dungeon"
     code: Optional[int] = None
     type: ItemClassification = ItemClassification.filler
     num_exist: int = 1
@@ -17,7 +18,6 @@ class MMRItemData(NamedTuple):
 
 item_data_table: Dict[str, MMRItemData] = {
     "Stray Fairy (Clock Town)": MMRItemData(
-        category="Stray Fairy",
         code=0x01007F,
         type=ItemClassification.progression,
         can_create=lambda options: options.shuffle_stray_fairies.value in [3, 4]
@@ -355,109 +355,149 @@ item_data_table: Dict[str, MMRItemData] = {
         can_create=lambda options: options.shuffle_regional_maps.value == 2
     ),
     "Stray Fairy (Woodfall)": MMRItemData(
+        category="Stray Fairy",
+        dungeon="Woodfall Temple",
         code=0x010000,
         type=ItemClassification.progression,
         num_exist=15,
         can_create=lambda options: options.shuffle_stray_fairies.value in [3, 4]
     ),
     "Stray Fairy (Snowhead)": MMRItemData(
+        category="Stray Fairy",
+        dungeon="Snowhead Temple",
         code=0x010001,
         type=ItemClassification.progression,
         num_exist=15,
         can_create=lambda options: options.shuffle_stray_fairies.value in [3, 4]
     ),
     "Stray Fairy (Great Bay)": MMRItemData(
+        category="Stray Fairy",
+        dungeon="Great Bay Temple",
         code=0x010002,
         type=ItemClassification.progression,
         num_exist=15,
         can_create=lambda options: options.shuffle_stray_fairies.value in [3, 4]
     ),
     "Stray Fairy (Stone Tower)": MMRItemData(
+        category="Stray Fairy",
+        dungeon="Stone Tower Temple",
         code=0x010003,
         type=ItemClassification.progression,
         num_exist=15,
         can_create=lambda options: options.shuffle_stray_fairies.value in [3, 4]
     ),
     "Small Key (Woodfall)": MMRItemData(
+        category="Small Key",
+        dungeon="Woodfall Temple",
         code=0x090078,
         type=ItemClassification.progression,
         num_exist=1,
         can_create=lambda options: options.shuffle_small_keys.value in [4, 5]
     ),
     "Small Key (Snowhead)": MMRItemData(
+        category="Small Key",
+        dungeon="Snowhead Temple",
         code=0x090178,
         type=ItemClassification.progression,
         num_exist=3,
         can_create=lambda options: options.shuffle_small_keys.value in [4, 5]
     ),
     "Small Key (Great Bay)": MMRItemData(
+        category="Small Key",
+        dungeon="Great Bay Temple",
         code=0x090278,
         type=ItemClassification.progression,
         num_exist=1,
         can_create=lambda options: options.shuffle_small_keys.value in [4, 5]
     ),
     "Small Key (Stone Tower)": MMRItemData(
+        category="Small Key",
+        dungeon="Stone Tower Temple",
         code=0x090378,
         type=ItemClassification.progression,
         num_exist=4,
         can_create=lambda options: options.shuffle_small_keys.value in [4, 5]
     ),
     "Dungeon Map (Woodfall)": MMRItemData(
+        category="Dungeon Map",
+        dungeon="Woodfall Temple",
         code=0x090076,
         type=ItemClassification.useful,
         can_create=lambda options: options.shuffle_maps_and_compasses.value in [4, 5]
     ),
     "Dungeon Map (Snowhead)": MMRItemData(
+        category="Dungeon Map",
+        dungeon="Snowhead Temple",
         code=0x090176,
         type=ItemClassification.useful,
         can_create=lambda options: options.shuffle_maps_and_compasses.value in [4, 5]
     ),
     "Dungeon Map (Great Bay)": MMRItemData(
+        category="Dungeon Map",
+        dungeon="Great Bay Temple",
         code=0x090276,
         type=ItemClassification.useful,
         can_create=lambda options: options.shuffle_maps_and_compasses.value in [4, 5]
     ),
     "Dungeon Map (Stone Tower)": MMRItemData(
+        category="Dungeon Map",
+        dungeon="Stone Tower Temple",
         code=0x090376,
         type=ItemClassification.useful,
         can_create=lambda options: options.shuffle_maps_and_compasses.value in [4, 5]
     ),
     "Compass (Woodfall)": MMRItemData(
+        category="Compass",
+        dungeon="Woodfall Temple",
         code=0x090075,
         type=ItemClassification.useful,
         can_create=lambda options: options.shuffle_maps_and_compasses.value in [4, 5]
     ),
     "Compass (Snowhead)": MMRItemData(
+        category="Compass",
+        dungeon="Snowhead Temple",
         code=0x090175,
         type=ItemClassification.useful,
         can_create=lambda options: options.shuffle_maps_and_compasses.value in [4, 5]
     ),
     "Compass (Great Bay)": MMRItemData(
+        category="Compass",
+        dungeon="Great Bay Temple",
         code=0x090275,
         type=ItemClassification.useful,
         can_create=lambda options: options.shuffle_maps_and_compasses.value in [4, 5]
     ),
     "Compass (Stone Tower)": MMRItemData(
+        category="Compass",
+        dungeon="Stone Tower Temple",
         code=0x090375,
         type=ItemClassification.useful,
         can_create=lambda options: options.shuffle_maps_and_compasses.value in [4, 5]
     ),
     "Boss Key (Woodfall)": MMRItemData(
+        category="Boss Key",
+        dungeon="Woodfall Temple",
         code=0x090074,
         type=ItemClassification.progression,
         can_create=lambda options: options.shuffle_boss_keys.value in [4, 5]
     ),
     "Boss Key (Snowhead)": MMRItemData(
+        category="Boss Key",
+        dungeon="Snowhead Temple",
         code=0x090174,
         type=ItemClassification.progression,
         can_create=lambda options: options.shuffle_boss_keys.value in [4, 5]
     ),
     "Boss Key (Great Bay)": MMRItemData(
+        category="Boss Key",
+        dungeon="Great Bay Temple",
         code=0x090274,
         type=ItemClassification.progression,
         can_create=lambda options: options.shuffle_boss_keys.value in [4, 5]
     ),
     "Boss Key (Stone Tower)": MMRItemData(
+        category="Boss Key",
+        dungeon="Stone Tower Temple",
         code=0x090374,
         type=ItemClassification.progression,
         can_create=lambda options: options.shuffle_boss_keys.value in [4, 5]
@@ -495,7 +535,7 @@ item_data_table: Dict[str, MMRItemData] = {
     "Progressive Bombchu Bag": MMRItemData(
         code=0x000054,
         type=ItemClassification.progression,
-        num_exist=3
+        num_exist=1
     ),
     "Bombchu (1)": MMRItemData(
         code=0x000036,
@@ -518,17 +558,17 @@ item_data_table: Dict[str, MMRItemData] = {
     "Blue Rupee": MMRItemData(
         code=0x000002,
         type=ItemClassification.filler,
-        num_exist=6
+        num_exist=1
     ),
     "Red Rupee": MMRItemData(
         code=0x000004,
         type=ItemClassification.filler,
-        num_exist=23
+        num_exist=1
     ),
     "Purple Rupee": MMRItemData(
         code=0x000005,
         type=ItemClassification.filler,
-        num_exist=10
+        num_exist=1
     ),
     "Silver Rupee": MMRItemData(
         code=0x000006,

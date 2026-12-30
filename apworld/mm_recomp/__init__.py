@@ -751,10 +751,13 @@ class MMRWorld(World):
         """
         player = self.player
         mw = self.multiworld
+        is_multiworld = len(mw.player_name) > 1
 
         locations_list = []
         for unfilled_location_name in mw.get_unfilled_locations(player):
             for location_name, location_data in location_data_table.items():
+                if is_multiworld: # multiworlds append a " (Player)" at the end of each location to distinguish players
+                    location_name += f" ({mw.player_name[self.player]})"
                 if location_data.region == region and str(unfilled_location_name) == location_name:
                     locations_list.append(unfilled_location_name)
         return locations_list

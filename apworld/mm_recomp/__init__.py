@@ -797,7 +797,7 @@ class MMRWorld(World):
             "shopsanity": self.options.shopsanity.value,
             "scrubsanity": self.options.scrubsanity.value,
             "shop_prices": self.shop_prices,
-            "max_shop_prices": self.max_shop_prices,
+            "max_shop_prices": self.options.max_shop_prices.value,
             "cowsanity": self.options.cowsanity.value,
             "frogsanity": self.options.frogsanity.value,
             "shuffle_maps_and_compasses": self.options.shuffle_maps_and_compasses.value,

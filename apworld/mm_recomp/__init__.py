@@ -724,10 +724,10 @@ class MMRWorld(World):
         mw = self.multiworld
 
         locations_list = []
+        # locations_list = [location for location in mw.get_unfilled_locations(player) if location.parent_region.name == region]
         for unfilled_location in mw.get_unfilled_locations(player):
-            for location_name, location_data in location_data_table.items():
-                if location_data.region == region and unfilled_location.name == location_name:
-                    locations_list.append(unfilled_location)
+            if location_data_table[unfilled_location.name].region == region:
+                locations_list.append(unfilled_location)
         return locations_list
 
     def get_small_keys(self, temple: str):
